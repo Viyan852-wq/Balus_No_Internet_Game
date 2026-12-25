@@ -1,0 +1,3289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Paper Plane Glider</title>
+  <style>
+    :root {
+      --bg-dark: #141824;
+      --panel-bg: rgba(255, 252, 245, 0.94);
+      --panel-border: rgba(45, 55, 72, 0.16);
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --accent: #f59e0b;
+      --accent-hover: #d97706;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #ef4444;
+      --success: #10b981;
+      --shadow-lg: 0 20px 40px -12px rgba(15, 23, 42, 0.35);
+      --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.1);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text-main);
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* HUD Overlay */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+      gap: 12px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      border-radius: 14px;
+      padding: 8px 14px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-main);
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-weight: 800;
+    }
+
+    .hud-value {
+      font-variant-numeric: tabular-nums;
+      font-size: 16px;
+    }
+
+    /* Airspeed Gauge */
+    .speed-bar-wrap {
+      width: 96px;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .speed-bar-fill {
+      height: 100%;
+      width: 50%;
+      background: linear-gradient(90deg, #ef4444 0%, #f59e0b 28%, #10b981 60%, #3b82f6 100%);
+      border-radius: 999px;
+      transition: width 0.06s linear;
+    }
+
+    /* Boost Bar */
+    #boost-pill {
+      display: none;
+      border-color: #f59e0b;
+      background: rgba(254, 243, 199, 0.94);
+    }
+
+    .boost-bar-wrap {
+      width: 84px;
+      height: 10px;
+      background: rgba(245, 158, 11, 0.25);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .boost-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+    }
+
+    /* Buttons in HUD */
+    .hud-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text-main);
+      box-shadow: var(--shadow-sm);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      background: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .hud-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* Stall Warning */
+    #stall-warning {
+      position: absolute;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(239, 68, 68, 0.94);
+      color: #fff;
+      font-weight: 900;
+      font-size: 14px;
+      letter-spacing: 0.12em;
+      padding: 7px 18px;
+      border-radius: 999px;
+      box-shadow: 0 8px 20px rgba(239, 68, 68, 0.4);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      z-index: 12;
+      text-transform: uppercase;
+    }
+
+    #stall-warning.active {
+      opacity: 1;
+      animation: pulseWarn 0.45s infinite alternate;
+    }
+
+    @keyframes pulseWarn {
+      from { transform: translateX(-50%) scale(0.97); }
+      to { transform: translateX(-50%) scale(1.04); }
+    }
+
+    /* Room Banner */
+    #room-banner {
+      position: absolute;
+      top: 112px;
+      left: 50%;
+      transform: translate(-50%, -14px);
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(8px);
+      color: #fff;
+      padding: 12px 26px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 11;
+      box-shadow: var(--shadow-lg);
+    }
+
+    #room-banner.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    #room-banner-sub {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: #fbbf24;
+      font-weight: 800;
+      margin-bottom: 2px;
+    }
+
+    #room-banner-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    /* Aim Helper Hint */
+    #flight-hint {
+      position: absolute;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.72);
+      color: #f8fafc;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      z-index: 9;
+      white-space: nowrap;
+    }
+
+    #flight-hint.visible {
+      opacity: 1;
+    }
+
+    /* Modal Overlays (Hangar & Game Over) */
+    .overlay-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.56);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay-backdrop.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 24px;
+      box-shadow: var(--shadow-lg);
+      width: 100%;
+      max-width: 780px;
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 24px 28px;
+      position: relative;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .game-title {
+      font-size: clamp(24px, 4vw, 32px);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      color: #0f172a;
+      margin: 0;
+      line-height: 1.1;
+    }
+
+    .game-subtitle {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin: 4px 0 0 0;
+      font-weight: 500;
+    }
+
+    .currency-badge {
+      background: #fef3c7;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      padding: 8px 14px;
+      border-radius: 14px;
+      font-weight: 800;
+      font-size: 15px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 2px 6px rgba(245, 158, 11, 0.15);
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin: 14px 0 10px 0;
+    }
+
+    /* Plane Selection Grid */
+    .plane-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+    }
+
+    .plane-card {
+      background: #ffffff;
+      border: 2px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .plane-card:hover {
+      border-color: #93c5fd;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+    }
+
+    .plane-card.selected {
+      border-color: var(--primary);
+      background: #eff6ff;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.18);
+    }
+
+    .plane-card.locked {
+      background: #f8fafc;
+      opacity: 0.92;
+    }
+
+    .plane-preview-canvas {
+      width: 100%;
+      height: 68px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    .plane-name {
+      font-weight: 800;
+      font-size: 15px;
+      color: #0f172a;
+      margin-bottom: 3px;
+    }
+
+    .plane-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.35;
+      margin-bottom: 10px;
+      flex-grow: 1;
+    }
+
+    .stat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: #475569;
+      margin-top: 4px;
+    }
+
+    .stat-dots {
+      display: flex;
+      gap: 3px;
+    }
+
+    .stat-dot {
+      width: 12px;
+      height: 5px;
+      border-radius: 3px;
+      background: #cbd5e1;
+    }
+
+    .stat-dot.filled {
+      background: var(--primary);
+    }
+
+    .unlock-btn {
+      margin-top: 8px;
+      width: 100%;
+      padding: 7px 10px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+      transition: background 0.15s ease;
+    }
+
+    .unlock-btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .unlock-btn:disabled {
+      background: #cbd5e1;
+      color: #64748b;
+      cursor: not-allowed;
+    }
+
+    /* Paper Style Swatches */
+    .skin-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 10px;
+    }
+
+    .skin-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: #fff;
+      border: 2px solid #e2e8f0;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 13px;
+      transition: all 0.15s ease;
+    }
+
+    .skin-card:hover {
+      border-color: #93c5fd;
+    }
+
+    .skin-card.selected {
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
+
+    .skin-swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+      flex-shrink: 0;
+    }
+
+    /* Controls Guide & Primary CTA */
+    .hangar-footer {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .controls-summary {
+      font-size: 12.5px;
+      color: #475569;
+      line-height: 1.5;
+    }
+
+    .controls-summary strong {
+      color: #0f172a;
+    }
+
+    .cta-btn {
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      color: #fff;
+      border: none;
+      border-radius: 16px;
+      padding: 14px 28px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 10px 22px rgba(37, 99, 235, 0.32);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cta-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 26px rgba(37, 99, 235, 0.38);
+    }
+
+    .cta-btn:active {
+      transform: translateY(1px);
+    }
+
+    .secondary-btn {
+      background: #f1f5f9;
+      color: #1e293b;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 12px 20px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .secondary-btn:hover {
+      background: #e2e8f0;
+    }
+
+    /* Crash / Run Summary Modal */
+    .summary-card {
+      max-width: 460px;
+      text-align: center;
+    }
+
+    .crash-reason {
+      display: inline-block;
+      background: #fee2e2;
+      color: #b91c1c;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 18px 0;
+    }
+
+    .summary-stat-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .summary-stat-box .label {
+      font-size: 11px;
+      text-transform: uppercase;
+      font-weight: 800;
+      color: var(--text-muted);
+    }
+
+    .summary-stat-box .val {
+      font-size: 22px;
+      font-weight: 900;
+      color: #0f172a;
+      margin-top: 2px;
+    }
+
+    .summary-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 600px) {
+      #hud {
+        padding: 10px 12px;
+      }
+      .hud-pill {
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      .hud-value {
+        font-size: 14px;
+      }
+      .speed-bar-wrap {
+        width: 64px;
+      }
+      .modal-card {
+        padding: 18px;
+      }
+      .hangar-footer {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .cta-btn {
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top HUD -->
+    <div id="hud">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <div>
+            <div class="hud-label">Distance</div>
+            <div class="hud-value" id="hud-dist">0 m</div>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <div>
+            <div class="hud-label">Best</div>
+            <div class="hud-value" id="hud-best">0 m</div>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <div>
+            <div class="hud-label">Airspeed</div>
+            <div class="speed-bar-wrap" style="margin-top:4px;">
+              <div class="speed-bar-fill" id="hud-speed-bar"></div>
+            </div>
+          </div>
+        </div>
+        <div class="hud-pill" id="boost-pill">
+          <div>
+            <div class="hud-label" style="color:#b45309;">Star Boost 2x</div>
+            <div class="boost-bar-wrap" style="margin-top:4px;">
+              <div class="boost-bar-fill" id="hud-boost-bar"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+          </svg>
+          <span class="hud-value" id="hud-clips">0</span>
+        </div>
+        <button class="hud-btn" id="btn-hangar" title="Open Hangar">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+          </svg>
+          <span>Hangar</span>
+        </button>
+        <button class="hud-btn" id="btn-mute" title="Toggle Audio">
+          <span id="mute-icon">🔊</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Stall Alert -->
+    <div id="stall-warning">⚠ STALL WARNING — NOSE DOWN!</div>
+
+    <!-- Room Transition Banner -->
+    <div id="room-banner">
+      <div id="room-banner-sub">Entering Zone 1</div>
+      <div id="room-banner-title">Sunlit Office</div>
+    </div>
+
+    <!-- Dynamic Control Hint -->
+    <div id="flight-hint">Drag back from window ledge (or hold Space) to launch!</div>
+
+    <!-- Hangar / Start Modal -->
+    <div class="overlay-backdrop" id="hangar-modal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h1 class="game-title">Paper Plane Glider</h1>
+            <p class="game-subtitle">Fold your craft, ride warm floor thermals, and soar across 4 indoor realms.</p>
+          </div>
+          <div class="currency-badge" title="Collected Paperclips">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+            </svg>
+            <span id="hangar-clips">0</span>
+          </div>
+        </div>
+
+        <div class="section-label">1. Select Folded Aircraft</div>
+        <div class="plane-grid" id="plane-grid"></div>
+
+        <div class="section-label">2. Select Paper Stock</div>
+        <div class="skin-grid" id="skin-grid"></div>
+
+        <div class="hangar-footer">
+          <div class="controls-summary">
+            <strong>Launch:</strong> Drag slingshot or hold/release <code>Space</code><br />
+            <strong>Glide:</strong> Hold <code>W</code> / <code>↑</code> / <code>Click</code> / <code>Touch</code> to pitch up &bull; <code>S</code> / <code>↓</code> / Release to dive
+          </div>
+          <button class="cta-btn" id="btn-play">
+            <span>Step to Window</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Crash / Run Over Modal -->
+    <div class="overlay-backdrop hidden" id="gameover-modal">
+      <div class="modal-card summary-card">
+        <div class="crash-reason" id="crash-reason">Crumpled on Desk</div>
+        <h2 class="game-title" style="font-size:26px;">Flight Ended</h2>
+        <p class="game-subtitle" id="crash-room-info">Reached Sunlit Office</p>
+
+        <div class="summary-stats">
+          <div class="summary-stat-box">
+            <div class="label">Distance Flown</div>
+            <div class="val" id="sum-dist">0 m</div>
+          </div>
+          <div class="summary-stat-box">
+            <div class="label">Best Record</div>
+            <div class="val" id="sum-best">0 m</div>
+          </div>
+          <div class="summary-stat-box">
+            <div class="label">Clips Collected</div>
+            <div class="val" id="sum-clips" style="color:#d97706;">+0</div>
+          </div>
+          <div class="summary-stat-box">
+            <div class="label">Total Bank</div>
+            <div class="val" id="sum-total-clips">0</div>
+          </div>
+        </div>
+
+        <div class="summary-actions">
+          <button class="secondary-btn" id="btn-to-hangar">Hangar</button>
+          <button class="cta-btn" id="btn-restart" style="padding:12px 24px; font-size:15px;">
+            <span>Fly Again (Space)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * PAPER PLANE GLIDER
+     * 100% Offline, Single-File HTML5 Canvas + Web Audio API Game
+     */
+    (function () {
+      'use strict';
+
+      /* =========================================================================
+       * 1. PERSISTENCE & DATA DEFINITIONS
+       * ========================================================================= */
+      const STORAGE_KEY = 'paper_plane_glider_save_v1';
+
+      const PLANES = [
+        {
+          id: 'classic',
+          name: 'Classic Dart',
+          desc: 'Balanced speed, lift, and glide ratio with forgiving stall recovery.',
+          cost: 0,
+          stats: { speed: 3, lift: 3, agility: 3 },
+          physics: {
+            baseSpeed: 390,
+            maxSpeed: 690,
+            minSpeed: 155,
+            liftFactor: 0.00245,
+            dragCoeff: 0.00042,
+            gravity: 310,
+            pitchRate: 2.35,
+            stallSpeed: 185,
+            stallRecovery: 1.35,
+            glideEfficiency: 1.0
+          }
+        },
+        {
+          id: 'glider',
+          name: 'Wide-Wing Glider',
+          desc: 'High lift & slow descent; rides weak thermals easily, gentler turns.',
+          cost: 0,
+          stats: { speed: 2, lift: 5, agility: 2 },
+          physics: {
+            baseSpeed: 340,
+            maxSpeed: 590,
+            minSpeed: 125,
+            liftFactor: 0.00335,
+            dragCoeff: 0.00054,
+            gravity: 255,
+            pitchRate: 1.85,
+            stallSpeed: 145,
+            stallRecovery: 1.5,
+            glideEfficiency: 1.25
+          }
+        },
+        {
+          id: 'needle',
+          name: 'Needle Jet',
+          desc: 'Blistering dive speed and low drag, but stalls quickly on steep climbs.',
+          cost: 35,
+          stats: { speed: 5, lift: 2, agility: 3 },
+          physics: {
+            baseSpeed: 465,
+            maxSpeed: 840,
+            minSpeed: 215,
+            liftFactor: 0.00185,
+            dragCoeff: 0.00028,
+            gravity: 345,
+            pitchRate: 2.55,
+            stallSpeed: 245,
+            stallRecovery: 1.0,
+            glideEfficiency: 0.88
+          }
+        },
+        {
+          id: 'stunt',
+          name: 'Origami Stunt Wing',
+          desc: 'Ultra-responsive pitch control for tight weaves and rapid pull-ups.',
+          cost: 70,
+          stats: { speed: 4, lift: 4, agility: 5 },
+          physics: {
+            baseSpeed: 415,
+            maxSpeed: 735,
+            minSpeed: 165,
+            liftFactor: 0.00275,
+            dragCoeff: 0.00046,
+            gravity: 300,
+            pitchRate: 3.45,
+            stallSpeed: 190,
+            stallRecovery: 1.65,
+            glideEfficiency: 1.08
+          }
+        }
+      ];
+
+      const SKINS = [
+        {
+          id: 'notebook',
+          name: 'Lined Notebook',
+          baseColor: '#fdfcf7',
+          shadeColor: '#e2e8f0',
+          creaseColor: '#94a3b8',
+          swatchBg: 'repeating-linear-gradient(0deg, #fdfcf7, #fdfcf7 5px, #93c5fd 6px)'
+        },
+        {
+          id: 'blueprint',
+          name: 'Blueprint Grid',
+          baseColor: '#1d4ed8',
+          shadeColor: '#1e3a8a',
+          creaseColor: '#93c5fd',
+          swatchBg: 'radial-gradient(#93c5fd 1px, #1d4ed8 1px)'
+        },
+        {
+          id: 'sticky',
+          name: 'Neon Sticky Note',
+          baseColor: '#fef08a',
+          shadeColor: '#eab308',
+          creaseColor: '#ca8a04',
+          swatchBg: 'linear-gradient(135deg, #fef08a 0%, #fde047 100%)'
+        },
+        {
+          id: 'kraft',
+          name: 'Recycled Kraft',
+          baseColor: '#d6b485',
+          shadeColor: '#b08954',
+          creaseColor: '#78552b',
+          swatchBg: 'linear-gradient(135deg, #d6b485 0%, #c29b67 100%)'
+        }
+      ];
+
+      const ROOMS = [
+        {
+          index: 0,
+          name: 'Sunlit Office',
+          sub: 'Zone 1 • 0m',
+          startDist: 0,
+          wallTop: [254, 243, 199],     // Warm cream sunlight
+          wallBottom: [253, 230, 138],  // Soft amber
+          trimColor: '#b45309',
+          floorColor: '#92400e',
+          floorTop: '#b45309',
+          ceilingColor: '#78350f',
+          accentGlow: 'rgba(253, 224, 71, 0.24)'
+        },
+        {
+          index: 1,
+          name: 'School Classroom & Hallway',
+          sub: 'Zone 2 • 275m',
+          startDist: 275,
+          wallTop: [224, 242, 254],     // Crisp daylight blue
+          wallBottom: [186, 230, 253],  // Soft sky
+          trimColor: '#0369a1',
+          floorColor: '#475569',
+          floorTop: '#64748b',
+          ceilingColor: '#334155',
+          accentGlow: 'rgba(56, 189, 248, 0.2)'
+        },
+        {
+          index: 2,
+          name: 'Science & Robotics Lab',
+          sub: 'Zone 3 • 550m',
+          startDist: 550,
+          wallTop: [30, 41, 59],        // Deep slate blueprint
+          wallBottom: [15, 23, 42],     // Dark navy lab
+          trimColor: '#06b6d4',
+          floorColor: '#1e293b',
+          floorTop: '#334155',
+          ceilingColor: '#0f172a',
+          accentGlow: 'rgba(34, 211, 238, 0.16)'
+        },
+        {
+          index: 3,
+          name: 'Grand Atrium & Greenhouse',
+          sub: 'Zone 4 • 825m',
+          startDist: 825,
+          wallTop: [209, 250, 229],     // Emerald conservatory mist
+          wallBottom: [254, 249, 195],  // Golden-hour botanical light
+          trimColor: '#059669',
+          floorColor: '#065f46',
+          floorTop: '#10b981',
+          ceilingColor: '#064e3b',
+          accentGlow: 'rgba(251, 191, 36, 0.28)'
+        }
+      ];
+
+      const ROOM_LENGTH = 275; // meters per room
+
+      let saveData = {
+        bestDistance: 0,
+        paperclips: 0,
+        unlockedPlanes: ['classic', 'glider'],
+        selectedPlane: 'classic',
+        selectedSkin: 'notebook',
+        muted: false
+      };
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            saveData = { ...saveData, ...parsed };
+            if (!Array.isArray(saveData.unlockedPlanes) || saveData.unlockedPlanes.length === 0) {
+              saveData.unlockedPlanes = ['classic', 'glider'];
+            }
+          }
+        } catch (e) {
+          // Ignore storage restrictions
+        }
+      }
+
+      function persistSave() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+        } catch (e) {
+          // Ignore storage restrictions
+        }
+      }
+
+      loadSave();
+
+      /* =========================================================================
+       * 2. PROCEDURAL PAPER TEXTURES (OFFSCREEN CANVASES)
+       * ========================================================================= */
+      const skinPatterns = {};
+
+      function buildSkinPatterns(ctx) {
+        SKINS.forEach((skin) => {
+          const pCanvas = document.createElement('canvas');
+          pCanvas.width = 64;
+          pCanvas.height = 64;
+          const pCtx = pCanvas.getContext('2d');
+
+          pCtx.fillStyle = skin.baseColor;
+          pCtx.fillRect(0, 0, 64, 64);
+
+          if (skin.id === 'notebook') {
+            // Horizontal blue lines + red margin
+            pCtx.strokeStyle = 'rgba(59, 130, 246, 0.35)';
+            pCtx.lineWidth = 1;
+            for (let y = 8; y < 64; y += 10) {
+              pCtx.beginPath();
+              pCtx.moveTo(0, y);
+              pCtx.lineTo(64, y);
+              pCtx.stroke();
+            }
+            pCtx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
+            pCtx.beginPath();
+            pCtx.moveTo(14, 0);
+            pCtx.lineTo(14, 64);
+            pCtx.stroke();
+          } else if (skin.id === 'blueprint') {
+            // Technical grid lines
+            pCtx.strokeStyle = 'rgba(191, 219, 254, 0.28)';
+            pCtx.lineWidth = 1;
+            for (let i = 0; i < 64; i += 8) {
+              pCtx.beginPath();
+              pCtx.moveTo(i, 0);
+              pCtx.lineTo(i, 64);
+              pCtx.stroke();
+              pCtx.beginPath();
+              pCtx.moveTo(0, i);
+              pCtx.lineTo(64, i);
+              pCtx.stroke();
+            }
+          } else if (skin.id === 'sticky') {
+            // Subtle adhesive strip & fiber grain
+            pCtx.fillStyle = 'rgba(202, 138, 4, 0.14)';
+            pCtx.fillRect(0, 0, 64, 12);
+          } else if (skin.id === 'kraft') {
+            // Recycled paper flecks
+            for (let i = 0; i < 55; i++) {
+              pCtx.fillStyle = i % 2 === 0 ? 'rgba(92, 64, 32, 0.14)' : 'rgba(255, 248, 235, 0.14)';
+              pCtx.fillRect((i * 19) % 62, (i * 29) % 62, 2, 1);
+            }
+          }
+
+          skinPatterns[skin.id] = ctx.createPattern(pCanvas, 'repeat');
+        });
+      }
+
+      /* =========================================================================
+       * 3. PROCEDURAL WEB AUDIO ENGINE
+       * ========================================================================= */
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.windGain = null;
+          this.windFilter = null;
+          this.initialized = false;
+        }
+
+        init() {
+          if (this.initialized) {
+            if (this.ctx && this.ctx.state === 'suspended') {
+              this.ctx.resume();
+            }
+            return;
+          }
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+
+          this.ctx = new AudioCtx();
+          this.initialized = true;
+
+          // Create continuous pink-ish noise buffer for dynamic wind rush
+          const bufferSize = this.ctx.sampleRate * 2;
+          const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const output = noiseBuffer.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+            b6 = white * 0.115926;
+          }
+
+          const whiteNoise = this.ctx.createBufferSource();
+          whiteNoise.buffer = noiseBuffer;
+          whiteNoise.loop = true;
+
+          this.windFilter = this.ctx.createBiquadFilter();
+          this.windFilter.type = 'bandpass';
+          this.windFilter.frequency.value = 280;
+          this.windFilter.Q.value = 1.4;
+
+          this.windGain = this.ctx.createGain();
+          this.windGain.gain.value = 0.0;
+
+          whiteNoise.connect(this.windFilter);
+          this.windFilter.connect(this.windGain);
+          this.windGain.connect(this.ctx.destination);
+          whiteNoise.start(0);
+        }
+
+        updateWind(speedRatio, isFlying) {
+          if (!this.initialized || !this.ctx || saveData.muted || !isFlying) {
+            if (this.windGain && this.ctx) {
+              this.windGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+            }
+            return;
+          }
+          const now = this.ctx.currentTime;
+          const clamped = Math.max(0, Math.min(1.5, speedRatio));
+          const freq = 220 + clamped * 680;
+          const vol = Math.min(0.28, 0.03 + clamped * 0.16);
+          this.windFilter.frequency.setTargetAtTime(freq, now, 0.06);
+          this.windGain.gain.setTargetAtTime(vol, now, 0.06);
+        }
+
+        playLaunch(powerRatio) {
+          if (saveData.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.exponentialRampToValueAtTime(420 + powerRatio * 240, now + 0.22);
+
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.26);
+        }
+
+        playClip() {
+          if (saveData.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          // Bright metallic double-ping
+          [1318.5, 1760].forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.055);
+
+            gain.gain.setValueAtTime(0.11, now + idx * 0.055);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.24);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.055);
+            osc.stop(now + idx * 0.055 + 0.25);
+          });
+        }
+
+        playStar() {
+          if (saveData.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          // Sparkling arpeggio
+          const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+          notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + idx * 0.05;
+            osc.frequency.setValueAtTime(freq, t);
+
+            gain.gain.setValueAtTime(0.13, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.36);
+          });
+        }
+
+        playThermal() {
+          if (saveData.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.32);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.09, now + 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.37);
+        }
+
+        playRoomTransition() {
+          if (saveData.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          const chord = [440, 554.37, 659.25, 880];
+          chord.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            const t = now + idx * 0.07;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.09, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.56);
+          });
+        }
+
+        playCrash() {
+          if (saveData.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          // Crisp paper crumple noise burst
+          const len = Math.floor(this.ctx.sampleRate * 0.28);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            const env = Math.pow(1 - i / len, 1.8);
+            const crackle = Math.random() > 0.65 ? (Math.random() * 2 - 1) : (Math.random() * 0.4 - 0.2);
+            data[i] = crackle * env;
+          }
+
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'highpass';
+          filter.frequency.value = 750;
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.32, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          src.start(now);
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      /* =========================================================================
+       * 4. CANVAS SETUP & RESPONSIVE VIEWPORT
+       * ========================================================================= */
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resizeCanvas() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        buildSkinPatterns(ctx);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      /* =========================================================================
+       * 5. GAME STATE & ENTITIES
+       * ========================================================================= */
+      const PIXELS_PER_METER = 18;
+
+      const state = {
+        mode: 'HANGAR', // 'HANGAR', 'AIMING', 'FLYING', 'CRASHED'
+        time: 0,
+        cameraX: 0,
+        shake: 0,
+        distanceMeters: 0,
+        runClips: 0,
+        currentRoomIdx: 0,
+        boostTimer: 0,
+        maxBoostTime: 4.5,
+        crashReason: '',
+
+        // Launch slingshot state
+        aimDragging: false,
+        aimStart: { x: 0, y: 0 },
+        aimCurrent: { x: 0, y: 0 },
+        spaceCharging: false,
+        spaceChargeDir: 1,
+        spaceChargeVal: 0.35,
+
+        // Controls
+        pitchUpHeld: false,
+        pitchDownHeld: false,
+
+        // Plane physics state
+        plane: {
+          x: 130,
+          y: 260,
+          vx: 0,
+          vy: 0,
+          speed: 0,
+          angle: -0.15, // radians
+          bank: 0,
+          stalling: false,
+          stallWobble: 0,
+          inThermalCooldown: 0,
+          trail: []
+        },
+
+        // World generation tracking
+        generatedUntilX: 0,
+        thermals: [],
+        obstacles: [],
+        collectibles: [],
+        particles: [],
+        floatingTexts: [],
+        decorProps: []
+      };
+
+      function getSelectedPlaneDef() {
+        return PLANES.find((p) => p.id === saveData.selectedPlane) || PLANES[0];
+      }
+
+      function getSelectedSkinDef() {
+        return SKINS.find((s) => s.id === saveData.selectedSkin) || SKINS[0];
+      }
+
+      function getFloorY() {
+        return height - 64;
+      }
+
+      function getCeilingY() {
+        return 44;
+      }
+
+      function getLaunchAnchor() {
+        return {
+          x: 126,
+          y: Math.max(170, Math.min(height * 0.44, height - 220))
+        };
+      }
+
+      /* =========================================================================
+       * 6. FOLDED PAPER PLANE VECTOR RENDERER
+       * ========================================================================= */
+      function drawPaperPlane(targetCtx, x, y, angle, scale, planeId, skinId, options = {}) {
+        const skin = SKINS.find((s) => s.id === skinId) || SKINS[0];
+        const pattern = skinPatterns[skin.id] || skin.baseColor;
+        const bank = options.bank || 0;
+        const wobble = options.wobble || 0;
+        const boosted = options.boosted || false;
+
+        targetCtx.save();
+        targetCtx.translate(x, y);
+        targetCtx.rotate(angle + wobble);
+        targetCtx.scale(scale, scale);
+
+        // Subtle drop shadow
+        targetCtx.save();
+        targetCtx.translate(4, 10);
+        targetCtx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+        targetCtx.beginPath();
+        targetCtx.moveTo(28, 0);
+        targetCtx.lineTo(-24, -12);
+        targetCtx.lineTo(-18, 0);
+        targetCtx.lineTo(-24, 10);
+        targetCtx.closePath();
+        targetCtx.fill();
+        targetCtx.restore();
+
+        // Boost aura
+        if (boosted) {
+          targetCtx.save();
+          targetCtx.shadowColor = '#fbbf24';
+          targetCtx.shadowBlur = 18;
+          targetCtx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+          targetCtx.lineWidth = 2.5;
+          targetCtx.beginPath();
+          targetCtx.moveTo(32, 0);
+          targetCtx.lineTo(-26, -15);
+          targetCtx.lineTo(-19, 0);
+          targetCtx.lineTo(-26, 13);
+          targetCtx.closePath();
+          targetCtx.stroke();
+          targetCtx.restore();
+        }
+
+        const wingSpread = 1 - Math.abs(bank) * 0.25;
+
+        if (planeId === 'classic') {
+          // Far wing (top)
+          targetCtx.fillStyle = skin.shadeColor;
+          targetCtx.beginPath();
+          targetCtx.moveTo(28, 0);
+          targetCtx.lineTo(-22, -16 * wingSpread);
+          targetCtx.lineTo(-16, -2);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.strokeStyle = skin.creaseColor;
+          targetCtx.lineWidth = 1;
+          targetCtx.stroke();
+
+          // Center keel (fuselage fold)
+          targetCtx.fillStyle = skin.shadeColor;
+          targetCtx.beginPath();
+          targetCtx.moveTo(28, 0);
+          targetCtx.lineTo(-16, -2);
+          targetCtx.lineTo(-20, 8);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.stroke();
+
+          // Near wing (main illuminated surface)
+          targetCtx.fillStyle = pattern;
+          targetCtx.beginPath();
+          targetCtx.moveTo(28, 0);
+          targetCtx.lineTo(-25, 11 * wingSpread);
+          targetCtx.lineTo(-16, -2);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.stroke();
+        } else if (planeId === 'glider') {
+          // Broad, high-aspect-ratio soaring wings with upturned wingtips
+          targetCtx.fillStyle = skin.shadeColor;
+          targetCtx.beginPath();
+          targetCtx.moveTo(22, 0);
+          targetCtx.lineTo(-14, -22 * wingSpread);
+          targetCtx.lineTo(-22, -18 * wingSpread);
+          targetCtx.lineTo(-15, -2);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.strokeStyle = skin.creaseColor;
+          targetCtx.lineWidth = 1;
+          targetCtx.stroke();
+
+          // Keel
+          targetCtx.fillStyle = skin.shadeColor;
+          targetCtx.beginPath();
+          targetCtx.moveTo(22, 0);
+          targetCtx.lineTo(-15, -2);
+          targetCtx.lineTo(-18, 7);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.stroke();
+
+          // Main broad wing
+          targetCtx.fillStyle = pattern;
+          targetCtx.beginPath();
+          targetCtx.moveTo(22, 0);
+          targetCtx.lineTo(-16, 17 * wingSpread);
+          targetCtx.lineTo(-24, 13 * wingSpread);
+          targetCtx.lineTo(-15, -2);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.stroke();
+        } else if (planeId === 'needle') {
+          // Sleek dart with double-folded nose & narrow swept wings
+          targetCtx.fillStyle = skin.shadeColor;
+          targetCtx.beginPath();
+          targetCtx.moveTo(35, 0);
+          targetCtx.lineTo(-26, -10 * wingSpread);
+          targetCtx.lineTo(-21, -1.5);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.strokeStyle = skin.creaseColor;
+          targetCtx.lineWidth = 1;
+          targetCtx.stroke();
+
+          // Deep keel
+          targetCtx.fillStyle = skin.shadeColor;
+          targetCtx.beginPath();
+          targetCtx.moveTo(35, 0);
+          targetCtx.lineTo(-21, -1.5);
+          targetCtx.lineTo(-25, 7);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.stroke();
+
+          // Near razor wing
+          targetCtx.fillStyle = pattern;
+          targetCtx.beginPath();
+          targetCtx.moveTo(35, 0);
+          targetCtx.lineTo(-28, 8 * wingSpread);
+          targetCtx.lineTo(-21, -1.5);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.stroke();
+
+          // Center nose crease highlight
+          targetCtx.beginPath();
+          targetCtx.moveTo(35, 0);
+          targetCtx.lineTo(-5, 3);
+          targetCtx.strokeStyle = 'rgba(255,255,255,0.45)';
+          targetCtx.stroke();
+        } else if (planeId === 'stunt') {
+          // Delta / Twin-tail origami stunt wing
+          targetCtx.fillStyle = skin.shadeColor;
+          targetCtx.beginPath();
+          targetCtx.moveTo(24, 0);
+          targetCtx.lineTo(-8, -19 * wingSpread);
+          targetCtx.lineTo(-24, -12 * wingSpread);
+          targetCtx.lineTo(-16, -2);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.strokeStyle = skin.creaseColor;
+          targetCtx.lineWidth = 1;
+          targetCtx.stroke();
+
+          // Keel
+          targetCtx.fillStyle = skin.shadeColor;
+          targetCtx.beginPath();
+          targetCtx.moveTo(24, 0);
+          targetCtx.lineTo(-16, -2);
+          targetCtx.lineTo(-20, 8);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.stroke();
+
+          // Near delta wing with folded tail fin
+          targetCtx.fillStyle = pattern;
+          targetCtx.beginPath();
+          targetCtx.moveTo(24, 0);
+          targetCtx.lineTo(-10, 15 * wingSpread);
+          targetCtx.lineTo(-25, 9 * wingSpread);
+          targetCtx.lineTo(-16, -2);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.stroke();
+
+          // Folded vertical stabilizer tip
+          targetCtx.fillStyle = skin.shadeColor;
+          targetCtx.beginPath();
+          targetCtx.moveTo(-12, 13 * wingSpread);
+          targetCtx.lineTo(-24, 9 * wingSpread);
+          targetCtx.lineTo(-21, 3 * wingSpread);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.stroke();
+        }
+
+        targetCtx.restore();
+      }
+
+      /* =========================================================================
+       * 7. HANGAR UI BUILDER
+       * ========================================================================= */
+      const hangarModal = document.getElementById('hangar-modal');
+      const gameoverModal = document.getElementById('gameover-modal');
+      const planeGridEl = document.getElementById('plane-grid');
+      const skinGridEl = document.getElementById('skin-grid');
+      const hangarClipsEl = document.getElementById('hangar-clips');
+
+      function renderStatDots(val) {
+        let html = '<div class="stat-dots">';
+        for (let i = 1; i <= 5; i++) {
+          html += `<span class="stat-dot ${i <= val ? 'filled' : ''}"></span>`;
+        }
+        html += '</div>';
+        return html;
+      }
+
+      function renderHangarUI() {
+        hangarClipsEl.textContent = saveData.paperclips;
+        planeGridEl.innerHTML = '';
+
+        PLANES.forEach((plane) => {
+          const unlocked = saveData.unlockedPlanes.includes(plane.id);
+          const selected = saveData.selectedPlane === plane.id;
+
+          const card = document.createElement('div');
+          card.className = `plane-card ${selected ? 'selected' : ''} ${!unlocked ? 'locked' : ''}`;
+
+          const previewCanvas = document.createElement('canvas');
+          previewCanvas.width = 220;
+          previewCanvas.height = 90;
+          previewCanvas.className = 'plane-preview-canvas';
+
+          card.innerHTML = `
+            <div>
+              <div class="plane-name">${plane.name}</div>
+              <div class="plane-desc">${plane.desc}</div>
+            </div>
+            <div>
+              <div class="stat-row"><span>Speed</span>${renderStatDots(plane.stats.speed)}</div>
+              <div class="stat-row"><span>Lift</span>${renderStatDots(plane.stats.lift)}</div>
+              <div class="stat-row"><span>Agility</span>${renderStatDots(plane.stats.agility)}</div>
+            </div>
+          `;
+          card.insertBefore(previewCanvas, card.firstChild);
+
+          // Draw miniature folded plane on preview canvas
+          const pCtx = previewCanvas.getContext('2d');
+          drawPaperPlane(pCtx, 110, 48, -0.12, 1.45, plane.id, saveData.selectedSkin);
+
+          if (!unlocked) {
+            const btn = document.createElement('button');
+            btn.className = 'unlock-btn';
+            btn.disabled = saveData.paperclips < plane.cost;
+            btn.textContent = `Unlock (${plane.cost} Clips)`;
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (saveData.paperclips >= plane.cost) {
+                saveData.paperclips -= plane.cost;
+                saveData.unlockedPlanes.push(plane.id);
+                saveData.selectedPlane = plane.id;
+                persistSave();
+                sound.playStar();
+                renderHangarUI();
+                updateHUD();
+              }
+            });
+            card.appendChild(btn);
+          } else {
+            card.addEventListener('click', () => {
+              saveData.selectedPlane = plane.id;
+              persistSave();
+              sound.playClip();
+              renderHangarUI();
+            });
+          }
+
+          planeGridEl.appendChild(card);
+        });
+
+        // Render Paper Stock Skins
+        skinGridEl.innerHTML = '';
+        SKINS.forEach((skin) => {
+          const selected = saveData.selectedSkin === skin.id;
+          const card = document.createElement('div');
+          card.className = `skin-card ${selected ? 'selected' : ''}`;
+          card.innerHTML = `
+            <div class="skin-swatch" style="background: ${skin.swatchBg};"></div>
+            <span>${skin.name}</span>
+          `;
+          card.addEventListener('click', () => {
+            saveData.selectedSkin = skin.id;
+            persistSave();
+            sound.playClip();
+            renderHangarUI();
+          });
+          skinGridEl.appendChild(card);
+        });
+      }
+
+      /* =========================================================================
+       * 8. PROCEDURAL WORLD GENERATION (ROOMS, THERMALS, HAZARDS, COLLECTIBLES)
+       * ========================================================================= */
+      function getRoomAtX(worldX) {
+        const distM = Math.max(0, (worldX - getLaunchAnchor().x) / PIXELS_PER_METER);
+        const roomIdx = Math.min(ROOMS.length - 1, Math.floor(distM / ROOM_LENGTH));
+        return ROOMS[roomIdx];
+      }
+
+      function resetWorld() {
+        const anchor = getLaunchAnchor();
+        state.cameraX = 0;
+        state.shake = 0;
+        state.distanceMeters = 0;
+        state.runClips = 0;
+        state.currentRoomIdx = 0;
+        state.boostTimer = 0;
+        state.crashReason = '';
+
+        state.aimDragging = false;
+        state.spaceCharging = false;
+        state.spaceChargeVal = 0.35;
+        state.pitchUpHeld = false;
+        state.pitchDownHeld = false;
+
+        state.plane = {
+          x: anchor.x,
+          y: anchor.y,
+          vx: 0,
+          vy: 0,
+          speed: 0,
+          angle: -0.18,
+          bank: 0,
+          stalling: false,
+          stallWobble: 0,
+          inThermalCooldown: 0,
+          trail: []
+        };
+
+        state.thermals = [];
+        state.obstacles = [];
+        state.collectibles = [];
+        state.particles = [];
+        state.floatingTexts = [];
+        state.decorProps = [];
+        state.generatedUntilX = 520;
+
+        // Starter friendly thermal & arc of paperclips right out the window
+        state.thermals.push({
+          x: 680,
+          width: 110,
+          strength: 460,
+          type: 'ac',
+          phase: 0
+        });
+
+        for (let i = 0; i < 5; i++) {
+          state.collectibles.push({
+            type: 'clip',
+            x: 420 + i * 52,
+            y: anchor.y - 35 - Math.sin((i / 4) * Math.PI) * 55,
+            collected: false,
+            bobPhase: i * 0.7
+          });
+        }
+
+        generateAhead(width + 1800);
+        updateHUD();
+      }
+
+      function generateAhead(targetX) {
+        const floorY = getFloorY();
+        const ceilY = getCeilingY();
+
+        while (state.generatedUntilX < targetX) {
+          const x = state.generatedUntilX;
+          const room = getRoomAtX(x);
+          const distM = (x - getLaunchAnchor().x) / PIXELS_PER_METER;
+          const difficulty = Math.min(2.2, 1 + distM / 950);
+
+          // 1. Background Decor Props (every ~280-420px)
+          state.decorProps.push({
+            roomIdx: room.index,
+            x: x + 40,
+            kind: Math.floor(Math.random() * 4),
+            scale: 0.9 + Math.random() * 0.25
+          });
+
+          // 2. Thermal Updrafts (regularly spaced so skilled gliding sustains flight)
+          const thermalSpacing = 440 + Math.random() * 240;
+          const thermalX = x + 120;
+          const isSolar = room.index === 3;
+          const isLabVent = room.index === 2;
+          state.thermals.push({
+            x: thermalX,
+            width: isSolar ? 125 : 96,
+            strength: isSolar ? 580 : isLabVent ? 540 : 475,
+            type: isSolar ? 'solar' : isLabVent ? 'exhaust' : 'ac',
+            phase: Math.random() * Math.PI * 2
+          });
+
+          // 3. Room-Specific Hazards
+          const hazX = thermalX + 210 + Math.random() * 90;
+
+          if (room.index === 0) {
+            // Room 1: Sunlit Office -> Ceiling Fan OR Desk Stack
+            if (Math.random() < 0.52) {
+              state.obstacles.push({
+                type: 'fan',
+                x: hazX,
+                y: ceilY + 54,
+                radius: 52,
+                bladeAngle: Math.random() * Math.PI * 2,
+                spinSpeed: 3.4 * difficulty,
+                label: 'Hit a Ceiling Fan!'
+              });
+            } else {
+              const stackH = 75 + Math.random() * 48;
+              state.obstacles.push({
+                type: 'desk_stack',
+                x: hazX,
+                y: floorY - stackH,
+                w: 76,
+                h: stackH,
+                label: 'Crashed into Office Desk!'
+              });
+            }
+          } else if (room.index === 1) {
+            // Room 2: School Classroom -> Swinging Pendulum Light, Hallway Crosswind, or Bouncing Paper Ball
+            const roll = Math.random();
+            if (roll < 0.4) {
+              state.obstacles.push({
+                type: 'pendulum',
+                pivotX: hazX,
+                pivotY: ceilY,
+                length: 135 + Math.random() * 45,
+                angle: 0,
+                maxAngle: 0.65,
+                speed: 2.2 * difficulty,
+                phase: Math.random() * Math.PI * 2,
+                bobRadius: 24,
+                label: 'Clipped a Swinging Lamp!'
+              });
+            } else if (roll < 0.72) {
+              // Bouncing paper ball
+              state.obstacles.push({
+                type: 'paper_ball',
+                x: hazX,
+                y: floorY - 40,
+                vx: -95 * difficulty,
+                vy: -360,
+                radius: 20,
+                rot: 0,
+                label: 'Hit a Flying Paper Ball!'
+              });
+            } else {
+              // Hallway crosswind gust zone
+              state.obstacles.push({
+                type: 'crosswind',
+                x: hazX,
+                y: ceilY + 80,
+                w: 130,
+                h: floorY - ceilY - 140,
+                dirY: Math.random() < 0.5 ? -185 : 185,
+                phase: 0
+              });
+            }
+          } else if (room.index === 2) {
+            // Room 3: Science & Robotics Lab -> Tesla Arc Coils or Patrolling Drone
+            if (Math.random() < 0.52) {
+              state.obstacles.push({
+                type: 'tesla',
+                x: hazX,
+                y: ceilY,
+                length: 155 + Math.random() * 55,
+                timer: Math.random() * 3,
+                cycle: 3.0,
+                label: 'Zapped by Tesla Coil!'
+              });
+            } else {
+              state.obstacles.push({
+                type: 'drone',
+                x: hazX,
+                baseY: ceilY + 120 + Math.random() * (floorY - ceilY - 240),
+                y: 200,
+                w: 58,
+                h: 24,
+                amp: 68,
+                freq: 2.3 * difficulty,
+                phase: Math.random() * Math.PI * 2,
+                label: 'Collided with Lab Drone!'
+              });
+            }
+          } else {
+            // Room 4: Grand Atrium & Greenhouse -> Floor Pit Gap + Swirling Gust
+            state.obstacles.push({
+              type: 'pit',
+              x: hazX - 40,
+              w: 185,
+              y: floorY,
+              label: 'Fell into the Atrium Fountain!'
+            });
+
+            if (Math.random() < 0.65) {
+              state.obstacles.push({
+                type: 'gust',
+                x: hazX + 50,
+                y: ceilY + 110 + Math.random() * 140,
+                radius: 65,
+                phase: Math.random() * Math.PI * 2
+              });
+            }
+          }
+
+          // 4. Collectibles: Paperclip Arcs & Occasional Origami Star
+          const arcStartX = thermalX + 30;
+          const arcBaseY = ceilY + 110 + Math.random() * (floorY - ceilY - 230);
+          const count = 4 + Math.floor(Math.random() * 3);
+          for (let i = 0; i < count; i++) {
+            state.collectibles.push({
+              type: 'clip',
+              x: arcStartX + i * 48,
+              y: arcBaseY - Math.sin((i / (count - 1)) * Math.PI) * 52,
+              collected: false,
+              bobPhase: i * 0.55
+            });
+          }
+
+          if (Math.random() < 0.34) {
+            state.collectibles.push({
+              type: 'star',
+              x: hazX + 120,
+              y: ceilY + 95 + Math.random() * (floorY - ceilY - 210),
+              collected: false,
+              bobPhase: 0
+            });
+          }
+
+          state.generatedUntilX += thermalSpacing;
+        }
+      }
+
+      /* =========================================================================
+       * 9. INPUT HANDLING (MOUSE, TOUCH, KEYBOARD)
+       * ========================================================================= */
+      function getPointerPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        if (e.touches && e.touches.length > 0) {
+          return {
+            x: e.touches[0].clientX - rect.left,
+            y: e.touches[0].clientY - rect.top
+          };
+        }
+        return {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top
+        };
+      }
+
+      function executeLaunch(angle, powerRatio) {
+        const planeDef = getSelectedPlaneDef();
+        const clampedPower = Math.max(0.25, Math.min(1, powerRatio));
+        const launchSpeed = planeDef.physics.baseSpeed * (0.78 + clampedPower * 0.62);
+
+        state.plane.angle = angle;
+        state.plane.speed = launchSpeed;
+        state.plane.vx = Math.cos(angle) * launchSpeed;
+        state.plane.vy = Math.sin(angle) * launchSpeed;
+        state.mode = 'FLYING';
+        state.aimDragging = false;
+        state.spaceCharging = false;
+
+        sound.playLaunch(clampedPower);
+        updateFlightHint();
+      }
+
+      function onPointerDown(e) {
+        if (state.mode === 'HANGAR' || state.mode === 'CRASHED') return;
+        sound.init();
+        const pos = getPointerPos(e);
+
+        if (state.mode === 'AIMING') {
+          state.aimDragging = true;
+          state.aimStart = { x: state.plane.x, y: state.plane.y };
+          state.aimCurrent = pos;
+        } else if (state.mode === 'FLYING') {
+          state.pitchUpHeld = true;
+        }
+      }
+
+      function onPointerMove(e) {
+        if (state.mode === 'AIMING' && state.aimDragging) {
+          state.aimCurrent = getPointerPos(e);
+        }
+      }
+
+      function onPointerUp() {
+        if (state.mode === 'AIMING' && state.aimDragging) {
+          const dx = state.aimStart.x - state.aimCurrent.x;
+          const dy = state.aimStart.y - state.aimCurrent.y;
+          const pullDist = Math.hypot(dx, dy);
+
+          if (pullDist > 18) {
+            const rawAngle = Math.atan2(dy, dx);
+            const clampedAngle = Math.max(-0.85, Math.min(0.55, rawAngle));
+            const power = Math.min(1, pullDist / 160);
+            executeLaunch(clampedAngle, power);
+          } else {
+            // Quick tap launches at gentle upward angle
+            executeLaunch(-0.22, 0.72);
+          }
+        }
+        state.pitchUpHeld = false;
+      }
+
+      canvas.addEventListener('mousedown', onPointerDown);
+      window.addEventListener('mousemove', onPointerMove);
+      window.addEventListener('mouseup', onPointerUp);
+
+      canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        onPointerDown(e);
+      }, { passive: false });
+      window.addEventListener('touchmove', (e) => {
+        if (state.aimDragging) e.preventDefault();
+        onPointerMove(e);
+      }, { passive: false });
+      window.addEventListener('touchend', onPointerUp);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+          if (state.mode === 'FLYING') state.pitchUpHeld = true;
+        } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+          if (state.mode === 'FLYING') state.pitchDownHeld = true;
+        } else if (e.code === 'Space') {
+          if (state.mode === 'AIMING' && !state.spaceCharging) {
+            e.preventDefault();
+            sound.init();
+            state.spaceCharging = true;
+            state.spaceChargeVal = 0.25;
+            state.spaceChargeDir = 1;
+          } else if (state.mode === 'CRASHED') {
+            e.preventDefault();
+            startRun();
+          }
+        } else if (e.code === 'KeyR' && (state.mode === 'FLYING' || state.mode === 'CRASHED')) {
+          startRun();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+          state.pitchUpHeld = false;
+        } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+          state.pitchDownHeld = false;
+        } else if (e.code === 'Space' && state.mode === 'AIMING' && state.spaceCharging) {
+          e.preventDefault();
+          const angle = -0.15 - state.spaceChargeVal * 0.48;
+          executeLaunch(angle, 0.35 + state.spaceChargeVal * 0.65);
+        }
+      });
+
+      /* =========================================================================
+       * 10. UI CONTROLS & HUD UPDATES
+       * ========================================================================= */
+      const hudDistEl = document.getElementById('hud-dist');
+      const hudBestEl = document.getElementById('hud-best');
+      const hudSpeedBar = document.getElementById('hud-speed-bar');
+      const hudClipsEl = document.getElementById('hud-clips');
+      const boostPillEl = document.getElementById('boost-pill');
+      const boostBarEl = document.getElementById('hud-boost-bar');
+      const stallWarningEl = document.getElementById('stall-warning');
+      const roomBannerEl = document.getElementById('room-banner');
+      const roomBannerSub = document.getElementById('room-banner-sub');
+      const roomBannerTitle = document.getElementById('room-banner-title');
+      const flightHintEl = document.getElementById('flight-hint');
+
+      let bannerTimeout = null;
+
+      function showRoomBanner(room) {
+        roomBannerSub.textContent = room.sub;
+        roomBannerTitle.textContent = room.name;
+        roomBannerEl.classList.add('visible');
+        if (bannerTimeout) clearTimeout(bannerTimeout);
+        bannerTimeout = setTimeout(() => {
+          roomBannerEl.classList.remove('visible');
+        }, 2800);
+      }
+
+      function updateFlightHint() {
+        if (state.mode === 'AIMING') {
+          flightHintEl.textContent = 'Drag back from window ledge (or hold & release Space) to launch!';
+          flightHintEl.classList.add('visible');
+        } else if (state.mode === 'FLYING' && state.distanceMeters < 45) {
+          flightHintEl.textContent = 'Hold W / ↑ / Click to climb • Release or S / ↓ to dive for speed';
+          flightHintEl.classList.add('visible');
+        } else {
+          flightHintEl.classList.remove('visible');
+        }
+      }
+
+      function updateHUD() {
+        const planeDef = getSelectedPlaneDef();
+        hudDistEl.textContent = `${Math.floor(state.distanceMeters)} m`;
+        hudBestEl.textContent = `${Math.floor(saveData.bestDistance)} m`;
+        hudClipsEl.textContent = saveData.paperclips + state.runClips;
+
+        const speedRatio =
+          state.mode === 'FLYING'
+            ? (state.plane.speed - planeDef.physics.minSpeed * 0.7) /
+              (planeDef.physics.maxSpeed - planeDef.physics.minSpeed * 0.7)
+            : 0.5;
+        hudSpeedBar.style.width = `${Math.max(4, Math.min(100, speedRatio * 100))}%`;
+
+        if (state.boostTimer > 0) {
+          boostPillEl.style.display = 'flex';
+          boostBarEl.style.width = `${(state.boostTimer / state.maxBoostTime) * 100}%`;
+        } else {
+          boostPillEl.style.display = 'none';
+        }
+
+        if (state.mode === 'FLYING' && state.plane.stalling) {
+          stallWarningEl.classList.add('active');
+        } else {
+          stallWarningEl.classList.remove('active');
+        }
+      }
+
+      function startRun() {
+        sound.init();
+        hangarModal.classList.add('hidden');
+        gameoverModal.classList.add('hidden');
+        resetWorld();
+        state.mode = 'AIMING';
+        showRoomBanner(ROOMS[0]);
+        updateFlightHint();
+      }
+
+      function openHangar() {
+        state.mode = 'HANGAR';
+        sound.updateWind(0, false);
+        stallWarningEl.classList.remove('active');
+        flightHintEl.classList.remove('visible');
+        gameoverModal.classList.add('hidden');
+        renderHangarUI();
+        hangarModal.classList.remove('hidden');
+      }
+
+      function triggerCrash(reasonText) {
+        if (state.mode === 'CRASHED') return;
+        state.mode = 'CRASHED';
+        state.crashReason = reasonText;
+        state.shake = 14;
+        sound.updateWind(0, false);
+        sound.playCrash();
+
+        // Spawn paper crumple particles
+        const skin = getSelectedSkinDef();
+        for (let i = 0; i < 24; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 60 + Math.random() * 220;
+          state.particles.push({
+            x: state.plane.x,
+            y: state.plane.y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 60,
+            size: 4 + Math.random() * 6,
+            color: i % 2 === 0 ? skin.baseColor : skin.shadeColor,
+            life: 0.75 + Math.random() * 0.4,
+            maxLife: 1.1,
+            gravity: 420
+          });
+        }
+
+        // Save progress
+        const finalDist = Math.floor(state.distanceMeters);
+        if (finalDist > saveData.bestDistance) {
+          saveData.bestDistance = finalDist;
+        }
+        saveData.paperclips += state.runClips;
+        persistSave();
+        updateHUD();
+
+        const room = ROOMS[state.currentRoomIdx];
+        document.getElementById('crash-reason').textContent = reasonText;
+        document.getElementById('crash-room-info').textContent = `Reached ${room.name}`;
+        document.getElementById('sum-dist').textContent = `${finalDist} m`;
+        document.getElementById('sum-best').textContent = `${Math.floor(saveData.bestDistance)} m`;
+        document.getElementById('sum-clips').textContent = `+${state.runClips}`;
+        document.getElementById('sum-total-clips').textContent = saveData.paperclips;
+
+        setTimeout(() => {
+          if (state.mode === 'CRASHED') {
+            gameoverModal.classList.remove('hidden');
+          }
+        }, 520);
+      }
+
+      document.getElementById('btn-play').addEventListener('click', startRun);
+      document.getElementById('btn-restart').addEventListener('click', startRun);
+      document.getElementById('btn-hangar').addEventListener('click', openHangar);
+      document.getElementById('btn-to-hangar').addEventListener('click', openHangar);
+
+      const muteIconEl = document.getElementById('mute-icon');
+      function refreshMuteIcon() {
+        muteIconEl.textContent = saveData.muted ? '🔇' : '🔊';
+      }
+      refreshMuteIcon();
+
+      document.getElementById('btn-mute').addEventListener('click', () => {
+        saveData.muted = !saveData.muted;
+        persistSave();
+        refreshMuteIcon();
+        if (saveData.muted) {
+          sound.updateWind(0, false);
+        } else {
+          sound.init();
+        }
+      });
+
+      /* =========================================================================
+       * 11. SIMULATION & AERODYNAMICS PHYSICS LOOP
+       * ========================================================================= */
+      function spawnFloatingText(x, y, text, color) {
+        state.floatingTexts.push({
+          x,
+          y,
+          text,
+          color,
+          life: 0.95
+        });
+      }
+
+      function updateSimulation(dt) {
+        state.time += dt;
+
+        if (state.shake > 0) {
+          state.shake = Math.max(0, state.shake - dt * 36);
+        }
+
+        // Update particles
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          if (p.gravity) p.vy += p.gravity * dt;
+          p.life -= dt;
+          if (p.life <= 0) state.particles.splice(i, 1);
+        }
+
+        // Update floating score texts
+        for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+          const ft = state.floatingTexts[i];
+          ft.y -= 38 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+        }
+
+        if (state.mode === 'AIMING') {
+          if (state.spaceCharging) {
+            state.spaceChargeVal += state.spaceChargeDir * dt * 1.15;
+            if (state.spaceChargeVal >= 1) {
+              state.spaceChargeVal = 1;
+              state.spaceChargeDir = -1;
+            } else if (state.spaceChargeVal <= 0.15) {
+              state.spaceChargeVal = 0.15;
+              state.spaceChargeDir = 1;
+            }
+          }
+          return;
+        }
+
+        if (state.mode !== 'FLYING') return;
+
+        const planeDef = getSelectedPlaneDef();
+        const phys = planeDef.physics;
+        const p = state.plane;
+        const floorY = getFloorY();
+        const ceilY = getCeilingY();
+
+        if (p.inThermalCooldown > 0) p.inThermalCooldown -= dt;
+
+        // Boost timer
+        const isBoosted = state.boostTimer > 0;
+        if (isBoosted) {
+          state.boostTimer = Math.max(0, state.boostTimer - dt);
+        }
+
+        // 1. Pitch Control
+        let targetPitchInput = 0;
+        if (state.pitchUpHeld && !state.pitchDownHeld) {
+          targetPitchInput = -1; // nose up (negative angle in screen coords)
+        } else if (state.pitchDownHeld && !state.pitchUpHeld) {
+          targetPitchInput = 1; // nose down
+        } else {
+          // Gentle natural nose-down stability when hands-off
+          targetPitchInput = 0.16;
+        }
+
+        if (!p.stalling) {
+          p.angle += targetPitchInput * phys.pitchRate * dt;
+          // Clamp pitch limits (-72 deg climb to +75 deg dive)
+          p.angle = Math.max(-1.25, Math.min(1.3, p.angle));
+          p.bank += (targetPitchInput * 0.45 - p.bank) * Math.min(1, dt * 8);
+        } else {
+          // Stall behavior: plane wobbles and automatically pitches nose down to recover airspeed
+          p.stallWobble = Math.sin(state.time * 24) * 0.14;
+          p.angle += (0.55 - p.angle) * Math.min(1, dt * 2.4 * phys.stallRecovery);
+        }
+
+        // 2. Aerodynamic Forces: Energy exchange (climbing trades airspeed, diving builds airspeed)
+        const sinA = Math.sin(p.angle);
+        const cosA = Math.cos(p.angle);
+
+        // Gravity acceleration along flight path
+        const gravAccel = phys.gravity * sinA * 1.18;
+        // Quadratic aerodynamic drag
+        const dragAccel = phys.dragCoeff * p.speed * p.speed;
+        // Boost thrust
+        const boostThrust = isBoosted ? 310 : 0;
+
+        p.speed += (gravAccel - dragAccel + boostThrust) * dt;
+
+        const effectiveMax = isBoosted ? phys.maxSpeed * 1.24 : phys.maxSpeed;
+        p.speed = Math.max(phys.minSpeed * 0.65, Math.min(effectiveMax, p.speed));
+
+        // Check Stall Threshold
+        if (!isBoosted && p.speed < phys.stallSpeed && p.angle < -0.18) {
+          p.stalling = true;
+        } else if (p.speed >= phys.stallSpeed * 1.12 || p.angle > 0.25 || isBoosted) {
+          p.stalling = false;
+          p.stallWobble *= 0.85;
+        }
+
+        // Compute velocity vector
+        p.vx = Math.max(95, cosA * p.speed);
+        let targetVy = sinA * p.speed;
+
+        // Aerodynamic Lift opposes gravity proportional to speed^2 and glide efficiency
+        const liftUpward =
+          Math.min(phys.gravity * 1.08, p.speed * p.speed * phys.liftFactor * phys.glideEfficiency) *
+          (p.stalling ? 0.35 : 1.0);
+        const netGravitySink = (phys.gravity - liftUpward) * (isBoosted ? 0.25 : 1.0);
+
+        p.vy = targetVy + netGravitySink * 0.55;
+
+        // 3. Thermal Updrafts & Gust Interactions
+        let insideThermal = false;
+        for (const th of state.thermals) {
+          if (Math.abs(p.x - th.x) < th.width * 0.52) {
+            insideThermal = true;
+            p.vy -= th.strength * dt * 2.3;
+            p.speed = Math.min(effectiveMax, p.speed + 115 * dt);
+            if (p.angle > -0.15) {
+              p.angle -= 0.45 * dt;
+            }
+            if (p.inThermalCooldown <= 0) {
+              sound.playThermal();
+              p.inThermalCooldown = 1.4;
+            }
+          }
+        }
+
+        // Room-specific wind zones (Crosswinds & Atrium Gusts)
+        for (const obs of state.obstacles) {
+          if (obs.type === 'crosswind') {
+            if (p.x > obs.x && p.x < obs.x + obs.w && p.y > obs.y && p.y < obs.y + obs.h) {
+              p.vy += obs.dirY * dt * 2.2;
+            }
+          } else if (obs.type === 'gust') {
+            const dist = Math.hypot(p.x - obs.x, p.y - obs.y);
+            if (dist < obs.radius) {
+              p.vy -= 260 * dt * 2.0;
+              p.speed = Math.min(effectiveMax, p.speed + 90 * dt);
+            }
+          }
+        }
+
+        // Apply position update
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        // Wingtip ribbon trail
+        p.trail.push({
+          x: p.x - Math.cos(p.angle) * 16,
+          y: p.y - Math.sin(p.angle) * 16,
+          boosted: isBoosted,
+          thermal: insideThermal
+        });
+        if (p.trail.length > 26) {
+          p.trail.shift();
+        }
+
+        // Camera smoothly leads ahead of plane
+        state.cameraX = p.x - Math.min(220, width * 0.24);
+
+        // Update Distance & Room Progression
+        const newDist = Math.max(0, (p.x - getLaunchAnchor().x) / PIXELS_PER_METER);
+        state.distanceMeters = newDist;
+
+        const newRoomIdx = Math.min(ROOMS.length - 1, Math.floor(newDist / ROOM_LENGTH));
+        if (newRoomIdx !== state.currentRoomIdx) {
+          state.currentRoomIdx = newRoomIdx;
+          sound.playRoomTransition();
+          showRoomBanner(ROOMS[newRoomIdx]);
+        }
+
+        // Generate further ahead
+        if (p.x + width * 1.6 > state.generatedUntilX) {
+          generateAhead(p.x + width * 2.4);
+        }
+
+        // 4. Update Dynamic Obstacles & Check Collisions
+        const planeHitRadius = 11;
+
+        // Ceiling collision (gentle bounce/scrape unless diving fast)
+        if (p.y < ceilY + 10) {
+          p.y = ceilY + 10;
+          if (p.angle < 0) p.angle = 0.08;
+          p.speed *= 0.94;
+        }
+
+        // Check if over an Atrium Fountain Pit
+        let overPit = false;
+        for (const obs of state.obstacles) {
+          if (obs.type === 'pit' && p.x > obs.x + 12 && p.x < obs.x + obs.w - 12) {
+            overPit = true;
+            if (p.y > floorY + 14) {
+              triggerCrash(obs.label);
+              return;
+            }
+          }
+        }
+
+        // Solid Floor collision
+        if (!overPit && p.y >= floorY - 6) {
+          triggerCrash('Crumpled on the Floor!');
+          return;
+        }
+
+        for (const obs of state.obstacles) {
+          if (obs.x < state.cameraX - 300) continue;
+
+          if (obs.type === 'fan') {
+            obs.bladeAngle += obs.spinSpeed * dt;
+            if (Math.hypot(p.x - obs.x, p.y - obs.y) < obs.radius + planeHitRadius - 6) {
+              triggerCrash(obs.label);
+              return;
+            }
+          } else if (obs.type === 'desk_stack') {
+            if (
+              p.x + planeHitRadius > obs.x &&
+              p.x - planeHitRadius < obs.x + obs.w &&
+              p.y + planeHitRadius > obs.y &&
+              p.y - planeHitRadius < obs.y + obs.h
+            ) {
+              triggerCrash(obs.label);
+              return;
+            }
+          } else if (obs.type === 'pendulum') {
+            obs.angle = Math.sin(state.time * obs.speed + obs.phase) * obs.maxAngle;
+            const bobX = obs.pivotX + Math.sin(obs.angle) * obs.length;
+            const bobY = obs.pivotY + Math.cos(obs.angle) * obs.length;
+            obs.bobX = bobX;
+            obs.bobY = bobY;
+            if (Math.hypot(p.x - bobX, p.y - bobY) < obs.bobRadius + planeHitRadius - 3) {
+              triggerCrash(obs.label);
+              return;
+            }
+          } else if (obs.type === 'paper_ball') {
+            if (Math.abs(obs.x - p.x) < width) {
+              obs.x += obs.vx * dt;
+              obs.y += obs.vy * dt;
+              obs.vy += 580 * dt;
+              obs.rot += obs.vx * 0.02 * dt;
+              if (obs.y > floorY - obs.radius) {
+                obs.y = floorY - obs.radius;
+                obs.vy = -340 - Math.random() * 70;
+              }
+              if (Math.hypot(p.x - obs.x, p.y - obs.y) < obs.radius + planeHitRadius - 3) {
+                triggerCrash(obs.label);
+                return;
+              }
+            }
+          } else if (obs.type === 'tesla') {
+            obs.timer = (obs.timer + dt) % obs.cycle;
+            const active = obs.timer > obs.cycle * 0.62;
+            obs.active = active;
+            if (
+              active &&
+              Math.abs(p.x - obs.x) < 16 + planeHitRadius &&
+              p.y < obs.y + obs.length
+            ) {
+              triggerCrash(obs.label);
+              return;
+            }
+          } else if (obs.type === 'drone') {
+            obs.y = obs.baseY + Math.sin(state.time * obs.freq + obs.phase) * obs.amp;
+            if (
+              Math.abs(p.x - obs.x) < obs.w * 0.5 + planeHitRadius - 3 &&
+              Math.abs(p.y - obs.y) < obs.h * 0.5 + planeHitRadius - 3
+            ) {
+              triggerCrash(obs.label);
+              return;
+            }
+          }
+        }
+
+        // 5. Collectibles Pickup
+        const clipMultiplier = isBoosted ? 2 : 1;
+        for (const item of state.collectibles) {
+          if (item.collected) continue;
+          const dist = Math.hypot(p.x - item.x, p.y - item.y);
+          if (dist < 28) {
+            item.collected = true;
+            if (item.type === 'clip') {
+              state.runClips += clipMultiplier;
+              sound.playClip();
+              spawnFloatingText(item.x, item.y - 12, `+${clipMultiplier}`, '#d97706');
+              for (let k = 0; k < 7; k++) {
+                const a = (k / 7) * Math.PI * 2;
+                state.particles.push({
+                  x: item.x,
+                  y: item.y,
+                  vx: Math.cos(a) * 75,
+                  vy: Math.sin(a) * 75,
+                  size: 3,
+                  color: '#fbbf24',
+                  life: 0.4,
+                  maxLife: 0.4
+                });
+              }
+            } else if (item.type === 'star') {
+              state.boostTimer = state.maxBoostTime;
+              p.speed = Math.min(phys.maxSpeed * 1.24, p.speed + 190);
+              sound.playStar();
+              spawnFloatingText(item.x, item.y - 16, 'ORIGAMI BOOST 2X!', '#f59e0b');
+              for (let k = 0; k < 14; k++) {
+                const a = (k / 14) * Math.PI * 2;
+                state.particles.push({
+                  x: item.x,
+                  y: item.y,
+                  vx: Math.cos(a) * 130,
+                  vy: Math.sin(a) * 130,
+                  size: 4,
+                  color: '#fef08a',
+                  life: 0.55,
+                  maxLife: 0.55
+                });
+              }
+            }
+          }
+        }
+
+        // Prune far-behind entities
+        const pruneX = state.cameraX - 500;
+        if (state.thermals.length > 16) {
+          state.thermals = state.thermals.filter((t) => t.x > pruneX);
+        }
+        if (state.obstacles.length > 20) {
+          state.obstacles = state.obstacles.filter((o) => (o.x || o.pivotX) > pruneX);
+        }
+        if (state.collectibles.length > 45) {
+          state.collectibles = state.collectibles.filter((c) => !c.collected && c.x > pruneX);
+        }
+        if (state.decorProps.length > 20) {
+          state.decorProps = state.decorProps.filter((d) => d.x > pruneX);
+        }
+
+        // Update dynamic wind audio & HUD
+        const normSpeed = (p.speed - phys.minSpeed) / (phys.maxSpeed - phys.minSpeed);
+        sound.updateWind(normSpeed, true);
+        updateHUD();
+        updateFlightHint();
+      }
+
+      /* =========================================================================
+       * 12. RENDERING PIPELINE (PARALLAX BIOMES, PROPS, HAZARDS, PLANE, SLINGSHOT)
+       * ========================================================================= */
+      function lerpColor(c1, c2, t) {
+        const r = Math.round(c1[0] + (c2[0] - c1[0]) * t);
+        const g = Math.round(c1[1] + (c2[1] - c1[1]) * t);
+        const b = Math.round(c1[2] + (c2[2] - c1[2]) * t);
+        return `rgb(${r}, ${g}, ${b})`;
+      }
+
+      function renderBackground() {
+        const dist = state.distanceMeters;
+        const rawIdx = dist / ROOM_LENGTH;
+        const idxA = Math.min(ROOMS.length - 1, Math.floor(rawIdx));
+        const idxB = Math.min(ROOMS.length - 1, idxA + 1);
+        // Smooth blend over the last 35 meters of each room
+        const blend = Math.max(0, Math.min(1, (rawIdx - idxA - 0.85) / 0.15));
+
+        const roomA = ROOMS[idxA];
+        const roomB = ROOMS[idxB];
+
+        const topCol = lerpColor(roomA.wallTop, roomB.wallTop, blend);
+        const botCol = lerpColor(roomA.wallBottom, roomB.wallBottom, blend);
+
+        const wallGrad = ctx.createLinearGradient(0, 0, 0, height);
+        wallGrad.addColorStop(0, topCol);
+        wallGrad.addColorStop(1, botCol);
+        ctx.fillStyle = wallGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Parallax Distant Architecture (0.28x camera speed)
+        const parallaxX = state.cameraX * 0.28;
+        const span = 460;
+        const firstTile = Math.floor(parallaxX / span) - 1;
+        const lastTile = firstTile + Math.ceil(width / span) + 3;
+
+        for (let i = firstTile; i <= lastTile; i++) {
+          const sx = i * span - parallaxX;
+          const worldApprox = i * span / 0.28;
+          const localRoom = getRoomAtX(Math.max(0, worldApprox));
+
+          if (localRoom.index === 0) {
+            // Sunlit Office: Tall windows with diagonal sunbeams
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+            ctx.fillRect(sx + 60, 82, 160, 210);
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(sx + 60, 82, 160, 210);
+            ctx.beginPath();
+            ctx.moveTo(sx + 140, 82);
+            ctx.lineTo(sx + 140, 292);
+            ctx.moveTo(sx + 60, 187);
+            ctx.lineTo(sx + 220, 187);
+            ctx.stroke();
+
+            // Sunbeam shaft
+            ctx.fillStyle = 'rgba(254, 249, 195, 0.26)';
+            ctx.beginPath();
+            ctx.moveTo(sx + 60, 82);
+            ctx.lineTo(sx + 220, 82);
+            ctx.lineTo(sx + 340, getFloorY());
+            ctx.lineTo(sx + 140, getFloorY());
+            ctx.closePath();
+            ctx.fill();
+          } else if (localRoom.index === 1) {
+            // Classroom: Green Chalkboard with white math equations & Lockers
+            ctx.fillStyle = '#14532d';
+            ctx.fillRect(sx + 40, 95, 220, 130);
+            ctx.strokeStyle = '#92400e';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(sx + 40, 95, 220, 130);
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+            ctx.font = 'bold 14px monospace';
+            ctx.fillText('L = ½ ρ v² S CL', sx + 62, 132);
+            ctx.fillText('E = mgh + ½mv²', sx + 62, 162);
+            ctx.beginPath();
+            ctx.moveTo(sx + 62, 192);
+            ctx.quadraticCurveTo(sx + 135, 168, sx + 220, 198);
+            ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Hallway Lockers
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(sx + 300, 120, 110, getFloorY() - 120);
+            ctx.strokeStyle = '#0284c7';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(sx + 300, 120, 55, getFloorY() - 120);
+            ctx.strokeRect(sx + 355, 120, 55, getFloorY() - 120);
+          } else if (localRoom.index === 2) {
+            // Science & Robotics Lab: Blueprint grid & blinking server racks
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.1)';
+            ctx.lineWidth = 1;
+            for (let gx = 0; gx < span; gx += 32) {
+              ctx.beginPath();
+              ctx.moveTo(sx + gx, 44);
+              ctx.lineTo(sx + gx, getFloorY());
+              ctx.stroke();
+            }
+            // Server Rack
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(sx + 70, 110, 95, getFloorY() - 110);
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(sx + 70, 110, 95, getFloorY() - 110);
+            for (let row = 0; row < 6; row++) {
+              const blink = Math.sin(state.time * 5 + row + i) > 0;
+              ctx.fillStyle = blink ? '#22d3ee' : '#10b981';
+              ctx.fillRect(sx + 84, 128 + row * 34, 8, 5);
+              ctx.fillStyle = '#334155';
+              ctx.fillRect(sx + 100, 128 + row * 34, 50, 5);
+            }
+            // Oscilloscope screen
+            ctx.fillStyle = '#022c22';
+            ctx.fillRect(sx + 230, 130, 120, 80);
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(sx + 230, 130, 120, 80);
+            ctx.beginPath();
+            for (let ox = 0; ox < 110; ox += 5) {
+              const oy = 170 + Math.sin(ox * 0.12 + state.time * 6) * 20;
+              if (ox === 0) ctx.moveTo(sx + 235 + ox, oy);
+              else ctx.lineTo(sx + 235 + ox, oy);
+            }
+            ctx.stroke();
+          } else {
+            // Grand Atrium & Greenhouse: Arched glass skylights & hanging vines
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+            ctx.beginPath();
+            ctx.arc(sx + 200, 180, 130, Math.PI, 0);
+            ctx.lineTo(sx + 330, getFloorY());
+            ctx.lineTo(sx + 70, getFloorY());
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = '#059669';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Hanging botanical vines
+            for (let v = 0; v < 4; v++) {
+              const vx = sx + 95 + v * 70;
+              const vLen = 65 + (v % 2) * 35;
+              ctx.strokeStyle = '#10b981';
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.moveTo(vx, 44);
+              ctx.quadraticCurveTo(vx + Math.sin(state.time * 1.5 + v) * 10, 44 + vLen * 0.5, vx, 44 + vLen);
+              ctx.stroke();
+            }
+          }
+        }
+      }
+
+      function renderMidgroundProps() {
+        const floorY = getFloorY();
+        for (const prop of state.decorProps) {
+          const sx = prop.x - state.cameraX;
+          if (sx < -200 || sx > width + 200) continue;
+
+          ctx.save();
+          ctx.translate(sx, floorY);
+
+          if (prop.roomIdx === 0) {
+            // Potted plant & watercooler
+            ctx.fillStyle = '#b45309';
+            ctx.fillRect(-16, -34, 32, 34);
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath();
+            ctx.arc(0, -48, 22, 0, Math.PI * 2);
+            ctx.arc(-14, -40, 14, 0, Math.PI * 2);
+            ctx.arc(14, -40, 14, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (prop.roomIdx === 1) {
+            // Student wooden desk & chair
+            ctx.fillStyle = '#d97706';
+            ctx.fillRect(-35, -48, 70, 8);
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(-28, -40, 5, 40);
+            ctx.fillRect(23, -40, 5, 40);
+          } else if (prop.roomIdx === 2) {
+            // Lab bench with bubbling beaker
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(-42, -52, 84, 52);
+            ctx.fillStyle = 'rgba(34, 211, 238, 0.55)';
+            ctx.beginPath();
+            ctx.moveTo(-10, -52);
+            ctx.lineTo(-18, -82);
+            ctx.lineTo(18, -82);
+            ctx.lineTo(10, -52);
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            // Greenhouse planter box
+            ctx.fillStyle = '#065f46';
+            ctx.fillRect(-36, -32, 72, 32);
+            ctx.fillStyle = '#34d399';
+            ctx.beginPath();
+            ctx.arc(-12, -42, 18, 0, Math.PI * 2);
+            ctx.arc(14, -44, 20, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.restore();
+        }
+      }
+
+      function renderLaunchWindow() {
+        const anchor = getLaunchAnchor();
+        const sx = anchor.x - state.cameraX;
+        if (sx < -250) return;
+
+        const floorY = getFloorY();
+
+        // Building interior brick/wood wall column around window
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(sx - 130, 44, 130, floorY - 44);
+
+        // Open Window Frame
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(sx - 110, anchor.y - 110, 102, 130);
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(sx - 110, anchor.y - 110, 102, 130);
+
+        // Wooden Window Sill Ledge
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(sx - 118, anchor.y + 18, 138, 16);
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(sx - 114, anchor.y + 34, 128, 8);
+      }
+
+      function renderThermals() {
+        const floorY = getFloorY();
+        const ceilY = getCeilingY();
+
+        for (const th of state.thermals) {
+          const sx = th.x - state.cameraX;
+          if (sx < -th.width || sx > width + th.width) continue;
+
+          const halfW = th.width * 0.5;
+          const isSolar = th.type === 'solar';
+          const isExhaust = th.type === 'exhaust';
+
+          // Rising air column gradient
+          const grad = ctx.createLinearGradient(0, floorY, 0, ceilY);
+          if (isSolar) {
+            grad.addColorStop(0, 'rgba(251, 191, 36, 0.34)');
+            grad.addColorStop(1, 'rgba(251, 191, 36, 0.02)');
+          } else if (isExhaust) {
+            grad.addColorStop(0, 'rgba(34, 211, 238, 0.32)');
+            grad.addColorStop(1, 'rgba(34, 211, 238, 0.02)');
+          } else {
+            grad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+            grad.addColorStop(1, 'rgba(255, 255, 255, 0.02)');
+          }
+
+          ctx.fillStyle = grad;
+          ctx.fillRect(sx - halfW, ceilY, th.width, floorY - ceilY);
+
+          // Animated upward airflow wisps
+          ctx.strokeStyle = isSolar
+            ? 'rgba(253, 224, 71, 0.65)'
+            : isExhaust
+            ? 'rgba(103, 232, 249, 0.65)'
+            : 'rgba(255, 255, 255, 0.72)';
+          ctx.lineWidth = 2;
+
+          for (let w = 0; w < 4; w++) {
+            const offsetX = sx - halfW + 18 + (w / 3) * (th.width - 36);
+            const cycle = ((state.time * 240 + w * 95 + th.phase * 40) % (floorY - ceilY - 40));
+            const wy = floorY - 16 - cycle;
+            const wave = Math.sin(wy * 0.04 + w) * 6;
+
+            ctx.beginPath();
+            ctx.moveTo(offsetX + wave, wy);
+            ctx.lineTo(offsetX - wave, wy - 28);
+            ctx.stroke();
+          }
+
+          // Floor AC / Exhaust Vent Grille
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(sx - halfW + 6, floorY - 8, th.width - 12, 10);
+          ctx.fillStyle = isSolar ? '#f59e0b' : isExhaust ? '#06b6d4' : '#94a3b8';
+          for (let gx = sx - halfW + 14; gx < sx + halfW - 14; gx += 12) {
+            ctx.fillRect(gx, floorY - 6, 7, 4);
+          }
+        }
+      }
+
+      function renderFloorAndCeiling() {
+        const floorY = getFloorY();
+        const ceilY = getCeilingY();
+        const room = ROOMS[state.currentRoomIdx];
+
+        // Ceiling beam
+        ctx.fillStyle = room.ceilingColor;
+        ctx.fillRect(0, 0, width, ceilY);
+
+        // Floor slab (skipping Atrium Fountain Pits)
+        ctx.fillStyle = room.floorColor;
+        ctx.fillRect(0, floorY, width, height - floorY);
+        ctx.fillStyle = room.floorTop;
+        ctx.fillRect(0, floorY, width, 6);
+
+        // Carve out Atrium Pits & draw sparkling water below
+        for (const obs of state.obstacles) {
+          if (obs.type === 'pit') {
+            const sx = obs.x - state.cameraX;
+            if (sx > width || sx + obs.w < 0) continue;
+
+            // Background gap behind pit
+            ctx.fillStyle = '#064e3b';
+            ctx.fillRect(sx, floorY, obs.w, height - floorY);
+
+            // Water surface
+            ctx.fillStyle = '#0ea5e9';
+            ctx.fillRect(sx, floorY + 26, obs.w, height - floorY - 26);
+
+            // Water shimmer waves
+            ctx.strokeStyle = '#bae6fd';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let wx = 4; wx < obs.w - 4; wx += 12) {
+              const wy = floorY + 26 + Math.sin(state.time * 4 + wx * 0.1) * 3;
+              if (wx === 4) ctx.moveTo(sx + wx, wy);
+              else ctx.lineTo(sx + wx, wy);
+            }
+            ctx.stroke();
+
+            // Stone fountain ledges
+            ctx.fillStyle = '#a7f3d0';
+            ctx.fillRect(sx - 6, floorY - 4, 12, height - floorY + 4);
+            ctx.fillRect(sx + obs.w - 6, floorY - 4, 12, height - floorY + 4);
+          }
+        }
+      }
+
+      function renderObstacles() {
+        for (const obs of state.obstacles) {
+          if (obs.type === 'pit') continue;
+          const sx = (obs.x !== undefined ? obs.x : obs.pivotX) - state.cameraX;
+          if (sx < -220 || sx > width + 220) continue;
+
+          if (obs.type === 'fan') {
+            // Ceiling mount rod
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(sx, getCeilingY());
+            ctx.lineTo(sx, obs.y);
+            ctx.stroke();
+
+            // Spinning blades
+            ctx.save();
+            ctx.translate(sx, obs.y);
+            ctx.rotate(obs.bladeAngle);
+            ctx.fillStyle = '#334155';
+            for (let b = 0; b < 4; b++) {
+              ctx.rotate(Math.PI / 2);
+              ctx.fillRect(6, -5, obs.radius - 6, 10);
+            }
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(0, 0, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // Subtle danger sweep circle
+            ctx.strokeStyle = 'rgba(239, 68, 68, 0.22)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.arc(sx, obs.y, obs.radius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          } else if (obs.type === 'desk_stack') {
+            // Wooden desk + stacked folders & monitor
+            ctx.fillStyle = '#92400e';
+            ctx.fillRect(sx, obs.y + 34, obs.w, obs.h - 34);
+            ctx.fillStyle = '#b45309';
+            ctx.fillRect(sx - 4, obs.y + 30, obs.w + 8, 8);
+
+            // Monitor / File stack
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(sx + 10, obs.y, 44, 28);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(sx + 13, obs.y + 3, 38, 20);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(sx + 56, obs.y + 18, 16, 12);
+          } else if (obs.type === 'pendulum') {
+            const bx = (obs.bobX || obs.pivotX) - state.cameraX;
+            const by = obs.bobY || obs.pivotY + obs.length;
+
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(sx, obs.pivotY);
+            ctx.lineTo(bx, by);
+            ctx.stroke();
+
+            // Glowing Lamp Shade
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(bx, by, obs.bobRadius, Math.PI, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(bx, by + 4, 10, 0, Math.PI);
+            ctx.fill();
+          } else if (obs.type === 'paper_ball') {
+            ctx.save();
+            ctx.translate(sx, obs.y);
+            ctx.rotate(obs.rot);
+            ctx.fillStyle = '#f8fafc';
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let a = 0; a < 8; a++) {
+              const ang = (a / 8) * Math.PI * 2;
+              const r = obs.radius * (0.85 + (a % 2) * 0.2);
+              if (a === 0) ctx.moveTo(Math.cos(ang) * r, Math.sin(ang) * r);
+              else ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          } else if (obs.type === 'crosswind') {
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+            ctx.fillRect(sx, obs.y, obs.w, obs.h);
+            ctx.strokeStyle = 'rgba(2, 132, 199, 0.45)';
+            ctx.lineWidth = 2;
+            const dir = Math.sign(obs.dirY);
+            for (let a = 0; a < 3; a++) {
+              const ax = sx + 28 + a * 36;
+              const ay = obs.y + obs.h * 0.5 + Math.sin(state.time * 5 + a) * 18;
+              ctx.beginPath();
+              ctx.moveTo(ax, ay - dir * 18);
+              ctx.lineTo(ax, ay + dir * 18);
+              ctx.lineTo(ax - 7, ay + dir * 10);
+              ctx.moveTo(ax, ay + dir * 18);
+              ctx.lineTo(ax + 7, ay + dir * 10);
+              ctx.stroke();
+            }
+          } else if (obs.type === 'tesla') {
+            // Ceiling Tesla Coil
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(sx - 14, obs.y, 28, 22);
+            ctx.fillStyle = '#06b6d4';
+            ctx.beginPath();
+            ctx.arc(sx, obs.y + 24, 10, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (obs.active) {
+              // Jagged electric arc
+              ctx.strokeStyle = '#22d3ee';
+              ctx.shadowColor = '#06b6d4';
+              ctx.shadowBlur = 12;
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.moveTo(sx, obs.y + 28);
+              for (let ey = obs.y + 42; ey <= obs.y + obs.length; ey += 16) {
+                ctx.lineTo(sx + (Math.random() - 0.5) * 20, ey);
+              }
+              ctx.stroke();
+              ctx.shadowBlur = 0;
+            } else if (obs.timer > obs.cycle * 0.42) {
+              // Telegraph warning pulse
+              ctx.strokeStyle = 'rgba(245, 158, 11, 0.65)';
+              ctx.setLineDash([4, 4]);
+              ctx.beginPath();
+              ctx.moveTo(sx, obs.y + 28);
+              ctx.lineTo(sx, obs.y + obs.length);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+          } else if (obs.type === 'drone') {
+            // Hovering Robotics Drone
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.roundRect(sx - obs.w * 0.5, obs.y - obs.h * 0.5, obs.w, obs.h, 8);
+            ctx.fill();
+
+            // Glowing red sensor eye
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(sx - 14, obs.y, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Spinning top rotors
+            const rotorW = 22 + Math.sin(state.time * 45) * 8;
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(sx - 18 - rotorW * 0.5, obs.y - obs.h * 0.5 - 5, rotorW, 3);
+            ctx.fillRect(sx + 18 - rotorW * 0.5, obs.y - obs.h * 0.5 - 5, rotorW, 3);
+          } else if (obs.type === 'gust') {
+            ctx.save();
+            ctx.translate(sx, obs.y);
+            ctx.rotate(state.time * 3.2 + obs.phase);
+            ctx.strokeStyle = 'rgba(16, 185, 129, 0.55)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, obs.radius * 0.65, 0, Math.PI * 1.4);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 0, obs.radius * 0.35, Math.PI, Math.PI * 2.4);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+
+      function renderCollectibles() {
+        for (const item of state.collectibles) {
+          if (item.collected) continue;
+          const sx = item.x - state.cameraX;
+          if (sx < -60 || sx > width + 60) continue;
+
+          const bobY = item.y + Math.sin(state.time * 3.5 + item.bobPhase) * 6;
+
+          ctx.save();
+          ctx.translate(sx, bobY);
+
+          if (item.type === 'clip') {
+            ctx.rotate(-0.35);
+            // Metallic Gold Paperclip
+            ctx.strokeStyle = '#b45309';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.roundRect(-7, -14, 14, 28, 7);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.roundRect(-7, -14, 14, 28, 7);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.roundRect(-3.5, -8, 7, 17, 3.5);
+            ctx.stroke();
+          } else if (item.type === 'star') {
+            // Glowing Origami Star
+            ctx.rotate(state.time * 1.6);
+            ctx.shadowColor = '#f59e0b';
+            ctx.shadowBlur = 16;
+            ctx.fillStyle = '#fef08a';
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+            for (let i = 0; i < 10; i++) {
+              const r = i % 2 === 0 ? 17 : 7.5;
+              const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+              if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+              else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+          }
+
+          ctx.restore();
+        }
+      }
+
+      function renderSlingshotAim() {
+        if (state.mode !== 'AIMING') return;
+        const p = state.plane;
+        const sx = p.x - state.cameraX;
+        const sy = p.y;
+
+        let launchAngle = -0.22;
+        let powerRatio = 0.65;
+
+        if (state.aimDragging) {
+          const dx = state.aimStart.x - state.aimCurrent.x;
+          const dy = state.aimStart.y - state.aimCurrent.y;
+          const pullDist = Math.hypot(dx, dy);
+          if (pullDist > 8) {
+            launchAngle = Math.max(-0.85, Math.min(0.55, Math.atan2(dy, dx)));
+            powerRatio = Math.max(0.25, Math.min(1, pullDist / 160));
+          }
+
+          // Elastic pull line
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.75)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(state.aimCurrent.x, state.aimCurrent.y);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(state.aimCurrent.x, state.aimCurrent.y, 7, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (state.spaceCharging) {
+          powerRatio = 0.35 + state.spaceChargeVal * 0.65;
+          launchAngle = -0.15 - state.spaceChargeVal * 0.48;
+        }
+
+        state.plane.angle = launchAngle;
+
+        // Dotted ballistic trajectory preview
+        const planeDef = getSelectedPlaneDef();
+        const speed = planeDef.physics.baseSpeed * (0.78 + powerRatio * 0.62);
+        const vx = Math.cos(launchAngle) * speed;
+        const vy = Math.sin(launchAngle) * speed;
+
+        ctx.fillStyle = 'rgba(37, 99, 235, 0.8)';
+        for (let step = 1; step <= 14; step++) {
+          const t = step * 0.065;
+          const tx = sx + vx * t;
+          const ty = sy + vy * t + 0.5 * 145 * t * t;
+          const dotRadius = Math.max(2, 5.2 - step * 0.25);
+          ctx.beginPath();
+          ctx.arc(tx, ty, dotRadius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function renderPlaneAndTrails() {
+        const p = state.plane;
+
+        // Wingtip ribbon trail
+        if (p.trail.length > 1) {
+          for (let i = 1; i < p.trail.length; i++) {
+            const prev = p.trail[i - 1];
+            const curr = p.trail[i];
+            const alpha = (i / p.trail.length) * 0.55;
+            ctx.strokeStyle = curr.boosted
+              ? `rgba(251, 191, 36, ${alpha * 1.4})`
+              : curr.thermal
+              ? `rgba(56, 189, 248, ${alpha * 1.3})`
+              : `rgba(255, 255, 255, ${alpha})`;
+            ctx.lineWidth = curr.boosted ? 4 : 2.2;
+            ctx.beginPath();
+            ctx.moveTo(prev.x - state.cameraX, prev.y);
+            ctx.lineTo(curr.x - state.cameraX, curr.y);
+            ctx.stroke();
+          }
+        }
+
+        if (state.mode !== 'CRASHED') {
+          drawPaperPlane(
+            ctx,
+            p.x - state.cameraX,
+            p.y,
+            p.angle,
+            1.05,
+            saveData.selectedPlane,
+            saveData.selectedSkin,
+            {
+              bank: p.bank,
+              wobble: p.stalling ? p.stallWobble : 0,
+              boosted: state.boostTimer > 0
+            }
+          );
+        }
+
+        // Particles
+        for (const pt of state.particles) {
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(pt.x - state.cameraX - pt.size * 0.5, pt.y - pt.size * 0.5, pt.size, pt.size);
+        }
+        ctx.globalAlpha = 1;
+
+        // Floating text popups
+        ctx.font = '800 15px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.textAlign = 'center';
+        for (const ft of state.floatingTexts) {
+          ctx.globalAlpha = Math.max(0, ft.life);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x - state.cameraX, ft.y);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      /* =========================================================================
+       * 13. MAIN 60 FPS GAME LOOP
+       * ========================================================================= */
+      let lastTimestamp = 0;
+
+      function gameLoop(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+        lastTimestamp = timestamp;
+
+        updateSimulation(dt);
+
+        ctx.save();
+        if (state.shake > 0) {
+          const dx = (Math.random() - 0.5) * state.shake;
+          const dy = (Math.random() - 0.5) * state.shake;
+          ctx.translate(dx, dy);
+        }
+
+        renderBackground();
+        renderMidgroundProps();
+        renderThermals();
+        renderFloorAndCeiling();
+        renderLaunchWindow();
+        renderObstacles();
+        renderCollectibles();
+        renderSlingshotAim();
+        renderPlaneAndTrails();
+
+        ctx.restore();
+
+        requestAnimationFrame(gameLoop);
+      }
+
+      // Initialize Hangar & World Preview on Load
+      window.addEventListener('load', () => {
+        resetWorld();
+        renderHangarUI();
+        updateHUD();
+        requestAnimationFrame(gameLoop);
+      });
+    })();
+  </script>
+</body>
+</html>
